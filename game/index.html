@@ -71,6 +71,42 @@
     #touchLeft { left:8px; bottom:104px; } #touchRight { right:8px; bottom:76px; }
   }
   @media (pointer:coarse) and (max-width:640px) { #hudItem { bottom:150px; } }
+  /* live standings tower + lap-time panel */
+  #tower { top:118px; left:18px; background:rgba(18,8,10,.5); border:1px solid rgba(255,215,106,.4);
+    border-radius:14px; padding:9px 13px; font-size:14px; line-height:1.5; min-width:158px; backdrop-filter:blur(3px); }
+  #tower .trow { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+  #tower .tpos { width:26px; color:#ffd76a; font-weight:bold; }
+  #tower .tdot { width:10px; height:10px; border-radius:50%; border:1px solid rgba(0,0,0,.55); flex:none; }
+  #tower .tgap { margin-left:auto; opacity:.85; font-variant-numeric:tabular-nums; padding-left:12px; }
+  #tower .me { color:#8ff2e2; font-weight:bold; }
+  #lapPanel { top:118px; right:18px; text-align:right; background:rgba(18,8,10,.5);
+    border:1px solid rgba(255,215,106,.4); border-radius:14px; padding:9px 13px;
+    font-size:14px; line-height:1.55; font-variant-numeric:tabular-nums; backdrop-filter:blur(3px); }
+  #lapPanel .lab { font-size:10px; letter-spacing:.22em; text-transform:uppercase; color:#ffd76a; }
+  #lapPanel .best { color:#8ff2e2; font-weight:bold; }
+  #cupBanner { top:76px; left:50%; transform:translateX(-50%); font-size:clamp(12px,2vw,16px);
+    letter-spacing:.18em; text-transform:uppercase; color:#ffe9b0;
+    background:rgba(18,8,10,.45); border:1px solid rgba(255,215,106,.4); border-radius:999px; padding:5px 18px; }
+  @media (max-width:820px) { #tower { display:none !important; } }
+  @media (max-width:640px) { #lapPanel { top:104px; right:8px; font-size:12px; padding:6px 10px; }
+    #cupBanner { top:64px; } }
+  /* cup standings + podium */
+  #cupList { text-align:left; margin:14px auto; max-width:440px; font-size:clamp(16px,2.8vw,21px); line-height:1.7; }
+  #cupList .me { color:#8ff2e2; font-weight:bold; }
+  #cupList .pos { display:inline-block; width:44px; color:#ffd76a; font-weight:bold; }
+  #cupList .pts { float:right; font-variant-numeric:tabular-nums; }
+  #podium { display:flex; align-items:flex-end; justify-content:center; gap:10px; margin:20px auto 6px; max-width:460px; }
+  .step { flex:1; border-radius:12px 12px 0 0; color:#2a1408; font-weight:bold; padding:10px 4px 8px;
+    background:linear-gradient(180deg,#ffe28a,#e8a83c); border:2px solid #7a4a12; }
+  .step .who { font-size:clamp(14px,2.6vw,19px); }
+  .step .medal { font-size:clamp(22px,4.4vw,34px); line-height:1.15; }
+  .step.s1 { height:148px; } .step.s2 { height:112px; background:linear-gradient(180deg,#f2f4f8,#9aa0ae); }
+  .step.s3 { height:86px; background:linear-gradient(180deg,#f0b27a,#b06a2c); }
+  .circuitPick { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px; }
+  .circuitPick button { pointer-events:auto; cursor:pointer; font-family:inherit; font-weight:bold;
+    font-size:14px; color:#ffe9b0; background:rgba(255,243,214,.1);
+    border:2px solid rgba(255,215,106,.45); border-radius:14px; padding:9px 14px; }
+  .circuitPick button.sel { background:linear-gradient(180deg,#ffe28a,#e8a83c); color:#2a1408; border-color:#7a4a12; }
 </style>
 </head>
 <body>
@@ -82,6 +118,9 @@
   <div class="hud" id="hudSpeed"><div class="big" id="speedBig">0</div><div class="sub">KM/H</div></div>
   <div class="hud" id="hudItem"><div class="label">Item</div><div class="name" id="itemName">—</div><div class="key" id="itemKey">drive through a golden box</div></div>
   <div class="hud" id="driftMeter"><div class="label" id="driftLabel">Drift charge</div><div id="driftBar"><div id="driftFill"></div></div></div>
+  <div class="hud" id="cupBanner" style="display:none">🏆 Grand Prix</div>
+  <div class="hud" id="tower"></div>
+  <div class="hud" id="lapPanel"><div class="lab">Lap times</div><div id="lapLines">—</div></div>
   <canvas id="minimap" width="264" height="264"></canvas>
   <div id="message"></div><div id="subMessage"></div>
   <button id="soundBtn" title="Toggle sound (M)">♪ Sound: On</button>
@@ -100,10 +139,16 @@
     <div class="panel">
       <div class="kicker">The Golden Circuit of</div>
       <h1>MAJAPAHIT<br>KART</h1>
-      <div class="tagline">Race past red-brick gates and jungle temples at golden hour — 3 laps, 7 rivals, one crown.</div>
+      <div class="tagline">Race past red-brick gates and jungle temples — 3 laps, 7 rivals, one crown. Or chase the Grand Prix cup across three circuits, from golden hour to volcano night.</div>
       <div class="btnrow">
-        <button class="btn" id="startBtn">🏁 Start Race</button>
+        <button class="btn" id="cupBtn">🏆 Grand Prix Cup</button>
+        <button class="btn" id="startBtn">🏁 Single Race</button>
         <button class="btn ghost" id="howBtn">How to Play</button>
+      </div>
+      <div class="circuitPick" id="circuitPick">
+        <button data-circuit="0" class="sel">☀ Golden Circuit</button>
+        <button data-circuit="1">🌇 Temple Dusk</button>
+        <button data-circuit="2">🌋 Volcano Night</button>
       </div>
       <div class="howto hidden" id="howto">
         <p><b>Drive:</b> <span class="keycap">↑</span>/<span class="keycap">W</span> accelerate · <span class="keycap">↓</span>/<span class="keycap">S</span> brake · <span class="keycap">←</span><span class="keycap">→</span>/<span class="keycap">A</span><span class="keycap">D</span> steer (touch buttons work too).</p>
@@ -111,6 +156,8 @@
         <p><b>Slipstream:</b> tuck in right behind a rival to build a draft, then slingshot past them.</p>
         <p><b>Items:</b> golden boxes grant a <b>Chili Turbo</b>, <b>Coconut Shield</b>, or <b>Mud Trap</b>. Use with <span class="keycap">Space</span> or <span class="keycap">E</span>.</p>
         <p><b>Pause</b> <span class="keycap">P</span> · <b>Restart</b> <span class="keycap">R</span> · <b>Mute</b> <span class="keycap">M</span>. Grass and mud slow you down — stay on the stone road!</p>
+        <p><b>🏆 Grand Prix Cup:</b> three circuits in a row — Golden Circuit, Temple Dusk, Volcano Night. Points per race: 15-12-10-8-6-4-2-1. Most points after the finale takes the cup and the podium. Single Race lets you pick any circuit.</p>
+        <p><b>Timing:</b> your lap times and best lap are tracked live on the right; the standings tower on the left shows every rival and the gap.</p>
       </div>
     </div>
   </div>
@@ -131,7 +178,9 @@
       <div class="kicker">Race Complete</div>
       <h2 id="resultsTitle">Finished!</h2>
       <div class="tagline" id="resultsSub"></div>
+      <div id="podium" class="hidden"></div>
       <div id="resultsList"></div>
+      <div id="cupList" class="hidden"></div>
       <div class="btnrow">
         <button class="btn" id="againBtn">🏁 Race Again</button>
         <button class="btn ghost" id="menuBtn">Main Menu</button>
@@ -179,14 +228,35 @@ const MAX_SPEED=SEG_LEN*62;                 // ~12400 units/s
 const ACCEL=MAX_SPEED/3.8, BRAKE=-MAX_SPEED*0.95, DECEL=-MAX_SPEED/6;
 const OFFROAD_DECEL=-MAX_SPEED/1.1, OFFROAD_LIMIT=MAX_SPEED/3.4;
 const CENTRIFUGAL=0.28, TOTAL_LAPS=3;
-const COLORS={
-  skyTop:'#2b1a4d', skyMid:'#b33a5b', skyLow:'#ff9a3c', sun:'#ffd76a',
-  fog:'#e8794a',
-  light:{road:'#8d7d72',grass:'#3e7d3a',rumble:'#c0392b',lane:'#f5e6c4'},
-  dark:{road:'#7e6f64',grass:'#356b32',rumble:'#f0e6d2',lane:''},
-  start:{road:'#e8e0cc',grass:'#3e7d3a',rumble:'#222222',lane:''},
-  startDark:{road:'#2b2b30',grass:'#356b32',rumble:'#f0e6d2',lane:''}
-};
+const CIRCUITS=[
+  {name:'Golden Circuit', icon:'☀', night:0,
+   sky:['#1d1238','#2b1a4d','#b33a5b','#e85d3d','#ff9a3c'], fog:'226,120,80',
+   ground:['#3a6b34','#24491f'], hill:['rgba(96,48,92,0.9)','rgba(58,30,62,0.95)'],
+   light:{road:'#8d7d72',grass:'#3e7d3a',rumble:'#c0392b',lane:'#f5e6c4'},
+   dark:{road:'#7e6f64',grass:'#356b32',rumble:'#f0e6d2',lane:''},
+   start:{road:'#e8e0cc',grass:'#3e7d3a',rumble:'#222222',lane:''},
+   startDark:{road:'#2b2b30',grass:'#356b32',rumble:'#f0e6d2',lane:''}},
+  {name:'Temple Dusk', icon:'🌇', night:0.45,
+   sky:['#12082e','#3a1454','#7d2a6b','#c94f6d','#ff7e47'], fog:'180,84,110',
+   ground:['#2c5230','#18301e'], hill:['rgba(64,28,80,0.94)','rgba(36,16,52,0.97)'],
+   light:{road:'#7d6a72',grass:'#2f6b38',rumble:'#8e44ad',lane:'#ffe9b0'},
+   dark:{road:'#6e5c66',grass:'#275c30',rumble:'#f5d7a1',lane:''},
+   start:{road:'#e8dcc8',grass:'#2f6b38',rumble:'#1c1024',lane:''},
+   startDark:{road:'#241a2e',grass:'#275c30',rumble:'#f5d7a1',lane:''}},
+  {name:'Volcano Night', icon:'🌋', night:1,
+   sky:['#030612','#0a1030','#1b2350','#4a1e3c','#8a2f22'], fog:'70,50,90',
+   ground:['#16281c','#0a1810'], hill:['rgba(24,20,48,0.97)','rgba(10,8,28,0.98)'],
+   light:{road:'#4c4a58',grass:'#1d4a2a',rumble:'#e67e22',lane:'#ffd76a'},
+   dark:{road:'#403e4c',grass:'#173d22',rumble:'#2c2c38',lane:''},
+   start:{road:'#cfc8b8',grass:'#1d4a2a',rumble:'#0c0c14',lane:''},
+   startDark:{road:'#14141e',grass:'#173d22',rumble:'#e67e22',lane:''}}
+];
+let circuitIndex=0;
+let COLORS=CIRCUITS[0];
+const CUP_POINTS=[15,12,10,8,6,4,2,1];
+let mode='single';                       // 'single' | 'cup'
+let cup=null;                            // {race:0..2, points:{name:pts}, wins:{name:n}}
+let sessionBestLap=Infinity;
 
 // ---------- audio (all synthesized) ----------
 const AudioSys={
@@ -624,26 +694,46 @@ const addHill=(n,y)=>addRoad(n,n,n,0,y);
 const addCurve=(n,c,y)=>addRoad(n,n,n,c,y);
 function buildTrack(){
   segments=[];
-  addStraight(24);
-  addCurve(20,2,14);  addCurve(20,-3,-10); addCurve(16,4,24);
-  addHill(22,-16);    addCurve(20,-2,-18); addCurve(18,5,10);
-  addStraight(20);    addCurve(20,-4,18);  addCurve(20,3,-24);
-  addCurve(16,-5,6);  addStraight(26);     addHill(18,-6);
-  addCurve(19,3,12);  addCurve(19,-4,-12); addStraight(22);
+  if(circuitIndex===1){            // Temple Dusk: flowing S-curves between temple terraces
+    addStraight(20);
+    addCurve(24,3,10);  addCurve(24,-3,16); addHill(18,22);
+    addCurve(18,-5,-8); addCurve(22,2,-20); addStraight(16);
+    addCurve(20,5,14);  addCurve(16,-2,-16);addCurve(24,-4,8);
+    addHill(20,-12);    addCurve(18,4,20);  addCurve(20,-3,-22);
+    addStraight(24);
+  }else if(circuitIndex===2){      // Volcano Night: steep climbs, hairpins, lava straights
+    addStraight(18);
+    addCurve(16,4,30);  addCurve(14,-5,18); addHill(20,26);
+    addCurve(20,-3,-34);addStraight(22);    addCurve(15,6,8);
+    addCurve(15,-6,-14);addHill(16,-24);    addCurve(22,3,16);
+    addCurve(18,-4,-28);addStraight(18);    addCurve(17,5,20);
+    addCurve(19,-2,-18);
+  }else{                           // Golden Circuit: the original layout
+    addStraight(24);
+    addCurve(20,2,14);  addCurve(20,-3,-10); addCurve(16,4,24);
+    addHill(22,-16);    addCurve(20,-2,-18); addCurve(18,5,10);
+    addStraight(20);    addCurve(20,-4,18);  addCurve(20,3,-24);
+    addCurve(16,-5,6);  addStraight(26);     addHill(18,-6);
+    addCurve(19,3,12);  addCurve(19,-4,-12); addStraight(22);
+  }
   // close the loop smoothly back to y=0
   const dy=-lastY()/SEG_LEN;
   addRoad(16,16,16,2,dy);
   trackLength=segments.length*SEG_LEN;
   for(let i=0;i<6;i++)segments[i].color=i%2?'startDark':'start';
   // scenery (deterministic)
-  const kinds=['palm','palm','tree','lantern','banner','rock','palm','tree'];
+  const kinds=circuitIndex===2
+    ?['lantern','rock','lantern','tree','lantern','banner','rock','palm']   // lantern-lit night road
+    :circuitIndex===1
+    ?['banner','palm','lantern','tree','banner','palm','rock','tree']     // festival dusk
+    :['palm','palm','tree','lantern','banner','rock','palm','tree'];
   for(let i=10;i<segments.length;i++){
     if(i%7===0){
       const side=rng()<0.5?-1:1, kind=kinds[Math.floor(rng()*kinds.length)];
       segments[i].sprites.push({kind:kind,offset:side*(2.1+rng()*1.7)});
       if(rng()<0.55)segments[i].sprites.push({kind:kinds[Math.floor(rng()*kinds.length)],offset:-side*(2.3+rng()*1.6)});
     }
-    if(i%97===40)segments[i].sprites.push({kind:'temple',offset:(rng()<0.5?-1:1)*4.6});
+    if(i%(circuitIndex===1?61:97)===40)segments[i].sprites.push({kind:'temple',offset:(rng()<0.5?-1:1)*4.6});
     if(i%131===70){ // split-gate pair straddling the road
       segments[i].sprites.push({kind:'gate',offset:-1.55});
       segments[i].sprites.push({kind:'gate',offset:1.55});
@@ -803,11 +893,15 @@ function updatePlayer(dt){
   // lap bookkeeping
   const lapNow=Math.min(TOTAL_LAPS,Math.floor(player.distance/trackLength)+1);
   if(lapNow>player.lap){
-    player.lapTimes.push(raceTime-player.lapStart); player.lapStart=raceTime;
+    const lapT=raceTime-player.lapStart;
+    player.lapTimes.push(lapT); player.lapStart=raceTime;
     player.lap=lapNow;
+    const isBest=lapT<sessionBestLap;
+    if(isBest)sessionBestLap=lapT;
     AudioSys.sfx('lap');
     showMessage(lapNow===TOTAL_LAPS?'FINAL LAP!':'LAP '+lapNow,
-      'Last lap '+fmtTime(player.lapTimes[player.lapTimes.length-1]));
+      (isBest?'⭐ NEW BEST LAP ':'Last lap ')+fmtTime(lapT));
+    updateLapPanel();
   }
   if(player.distance>=TOTAL_LAPS*trackLength&&!player.finished)finishRace();
 
@@ -885,9 +979,14 @@ function raceRank(){
   const all=[player,...ais].slice().sort((a,b)=>b.distance-a.distance);
   return all.indexOf(player)+1;
 }
+let fireworkT=0;
 function update(dt){
   if(msgT>0){msgT-=dt;if(msgT<=0){msgEl.style.opacity=0;subMsgEl.style.opacity=0;}}
   updateParticles(dt);
+  if(state==='finished'){ // celebration fireworks over the results
+    fireworkT-=dt;
+    if(fireworkT<=0){spawnFirework();fireworkT=0.55+Math.random()*0.5;}
+  }
   if(state==='countdown'){
     countdownT-=dt;
     const n=Math.ceil(countdownT);
@@ -923,6 +1022,15 @@ function spawnFlames(){const p=kartScreenPos();for(let i=0;i<3;i++)
 function spawnConfetti(){for(let i=0;i<130;i++)
   spawnP(Math.random()*W,-20-Math.random()*H*0.4,(Math.random()-0.5)*130,120+Math.random()*190,2.6,5+Math.random()*7,
     ['#ffd76a','#8ff2e2','#e84393','#e67e22','#ffffff'][i%5],150);}
+function spawnFirework(){
+  const cx=W*(0.18+Math.random()*0.64), cy=H*(0.14+Math.random()*0.3);
+  const col=['#ffd76a','#8ff2e2','#e84393','#ff8c42','#b388ff','#ffffff'][Math.floor(Math.random()*6)];
+  for(let i=0;i<46;i++){
+    const a=i/46*Math.PI*2, sp=120+Math.random()*230;
+    spawnP(cx,cy,Math.cos(a)*sp,Math.sin(a)*sp,1.15+Math.random()*0.5,2.6+Math.random()*2.6,col,210);
+  }
+  AudioSys.noise(0.35,0.14);
+}
 function updateParticles(dt){
   for(let i=particles.length-1;i>=0;i--){
     const p=particles[i]; p.life-=dt;
@@ -956,27 +1064,41 @@ function project(p,cameraX,cameraY,cameraZ){
 }
 function drawSky(){
   const grad=ctx.createLinearGradient(0,0,0,H*0.66);
-  grad.addColorStop(0,'#1d1238'); grad.addColorStop(0.34,COLORS.skyTop);
-  grad.addColorStop(0.62,COLORS.skyMid); grad.addColorStop(0.86,'#e85d3d');
-  grad.addColorStop(1,COLORS.skyLow);
+  const sky=COLORS.sky;
+  grad.addColorStop(0,sky[0]); grad.addColorStop(0.34,sky[1]);
+  grad.addColorStop(0.62,sky[2]); grad.addColorStop(0.86,sky[3]);
+  grad.addColorStop(1,sky[4]);
   ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
-  // early stars fading into the dusk
-  ctx.fillStyle='rgba(255,244,214,0.8)';
-  for(let i=0;i<46;i++){
-    const sx=((i*173-skyOffset*W*0.12)%W+W)%W, sy=(i*61)%Math.max(40,H*0.24);
-    ctx.globalAlpha=0.25+((i*37)%10)/16;
+  // stars: faint at golden hour, blazing over Volcano Night
+  ctx.fillStyle='rgba(255,244,214,0.9)';
+  const starN=46+Math.round(COLORS.night*110);
+  for(let i=0;i<starN;i++){
+    const sx=((i*173-skyOffset*W*0.12)%W+W)%W, sy=(i*61)%Math.max(40,H*(0.24+COLORS.night*0.22));
+    ctx.globalAlpha=(0.18+((i*37)%10)/14)*(0.45+COLORS.night*0.75);
     ctx.fillRect(sx,sy,i%5?2:3,i%5?2:3);
   }
   ctx.globalAlpha=1;
-  // sun with layered glow
-  const sunX=W*0.72-((skyOffset*W)%W), sunY=H*0.335;
+  // sun with layered glow — a pale moon with a lava-lit horizon at night
+  const sunX=W*0.72-((skyOffset*W)%W), sunY=H*(0.335-COLORS.night*0.13);
   const sg=ctx.createRadialGradient(sunX,sunY,8,sunX,sunY,H*0.34);
-  sg.addColorStop(0,'rgba(255,236,170,0.98)'); sg.addColorStop(0.22,'rgba(255,190,90,0.6)');
-  sg.addColorStop(0.55,'rgba(255,140,70,0.22)'); sg.addColorStop(1,'rgba(255,140,70,0)');
+  if(COLORS.night>0.8){
+    sg.addColorStop(0,'rgba(220,232,255,0.9)'); sg.addColorStop(0.22,'rgba(160,180,240,0.35)');
+    sg.addColorStop(0.55,'rgba(120,90,200,0.14)'); sg.addColorStop(1,'rgba(120,90,200,0)');
+  }else{
+    sg.addColorStop(0,'rgba(255,236,170,0.98)'); sg.addColorStop(0.22,'rgba(255,190,90,0.6)');
+    sg.addColorStop(0.55,'rgba(255,140,70,0.22)'); sg.addColorStop(1,'rgba(255,140,70,0)');
+  }
   ctx.fillStyle=sg; ctx.fillRect(0,0,W,H*0.7);
   const sd=ctx.createRadialGradient(sunX-H*0.02,sunY-H*0.02,4,sunX,sunY,H*0.058);
-  sd.addColorStop(0,'#fff6d8'); sd.addColorStop(1,'#ffb347');
+  if(COLORS.night>0.8){sd.addColorStop(0,'#ffffff');sd.addColorStop(1,'#b9c6e8');}
+  else{sd.addColorStop(0,'#fff6d8');sd.addColorStop(1,'#ffb347');}
   ctx.fillStyle=sd; ctx.beginPath(); ctx.arc(sunX,sunY,H*0.056,0,7); ctx.fill();
+  if(COLORS.night>0.8){ // moon craters
+    ctx.fillStyle='rgba(140,155,195,0.55)';
+    for(const [ox,oy,r] of [[-0.018,-0.01,0.012],[0.014,0.016,0.009],[0.02,-0.02,0.007]]){
+      ctx.beginPath(); ctx.arc(sunX+ox*H,sunY+oy*H,r*H,0,7); ctx.fill();
+    }
+  }
   // layered clouds with lit tops and pink undersides
   for(let i=0;i<9;i++){
     const cx=((i*337-skyOffset*W*0.35)%(W+360)+(W+360))%(W+360)-180;
@@ -1007,7 +1129,7 @@ function drawSky(){
   for(let rep=-1;rep<2;rep++){
     const bx=rep*W-off;
     const vg=ctx.createLinearGradient(0,horizon-H*0.22,0,horizon);
-    vg.addColorStop(0,'rgba(96,48,92,0.9)'); vg.addColorStop(1,'rgba(58,30,62,0.95)');
+    vg.addColorStop(0,COLORS.hill[0]); vg.addColorStop(1,COLORS.hill[1]);
     ctx.fillStyle=vg;
     ctx.beginPath();
     ctx.moveTo(bx,horizon);
@@ -1035,7 +1157,7 @@ function drawSky(){
     }
   }
   const gg=ctx.createLinearGradient(0,horizon,0,H);
-  gg.addColorStop(0,'#3a6b34'); gg.addColorStop(1,'#24491f');
+  gg.addColorStop(0,COLORS.ground[0]); gg.addColorStop(1,COLORS.ground[1]);
   ctx.fillStyle=gg; ctx.fillRect(0,horizon,W,H-horizon);
 }
 function renderSegment(seg){
@@ -1088,7 +1210,7 @@ function renderSegment(seg){
     ctx.beginPath(); ctx.ellipse(p1.x,p1.y,Math.max(1,p1.w/58),Math.max(1,p1.w/150),0,0,7); ctx.fill();
   }
   if(seg.fog>0.02){
-    ctx.fillStyle='rgba(226,120,80,'+(seg.fog*0.52).toFixed(3)+')';
+    ctx.fillStyle='rgba('+COLORS.fog+','+(seg.fog*0.52).toFixed(3)+')';
     ctx.fillRect(0,p2.y,W,p1.y-p2.y);
   }
 }
@@ -1182,6 +1304,20 @@ function renderRoad(){
       const carX=lerp(seg.p1.screen.x,seg.p2.screen.x,c.pct);
       const carY=lerp(seg.p1.screen.y,seg.p2.screen.y,c.pct);
       drawSprite(c.ai.img,KART_WORLD_W,carScale,carX,carY,c.ai.offset,seg.clip);
+      // rival name label when close enough to read
+      const kartW=carScale*KART_WORLD_W*W/2;
+      if(kartW>52&&carY<=seg.clip){
+        const lx=carX+carScale*c.ai.offset*ROAD_W*W/2, ly=carY-kartW*0.92;
+        const fs=clamp(kartW*0.17,11,19);
+        ctx.font='bold '+fs+'px Georgia'; ctx.textAlign='center';
+        const tw=ctx.measureText(c.ai.name).width+16;
+        ctx.fillStyle='rgba(18,8,10,0.55)';
+        rr(ctx,lx-tw/2,ly-fs*0.95,tw,fs*1.45,fs*0.7); ctx.fill();
+        ctx.fillStyle=AI_COLORS[ais.indexOf(c.ai)];
+        ctx.beginPath(); ctx.arc(lx-tw/2+fs*0.62,ly-fs*0.22,fs*0.3,0,7); ctx.fill();
+        ctx.fillStyle='#fff3d6';
+        ctx.fillText(c.ai.name,lx+fs*0.35,ly+fs*0.14);
+      }
       if(c.ai.spin>0){
         ctx.fillStyle='#fff3d6'; ctx.font='bold '+Math.max(11,carScale*900*W/2*0.16)+'px Georgia';
         ctx.textAlign='center';
@@ -1272,6 +1408,27 @@ function updateItemHud(){
   document.getElementById('itemName').textContent=player&&player.item?ITEMS[player.item].name:'—';
   document.getElementById('itemKey').textContent=player&&player.item?ITEMS[player.item].hint:'drive through a golden box';
 }
+let towerT=0;
+function updateTower(){
+  const all=[player,...ais].slice().sort((a,b)=>b.distance-a.distance);
+  const leader=all[0].distance;
+  document.getElementById('tower').innerHTML=all.map((r,i)=>{
+    const gap=i===0?'—':'+'+((leader-r.distance)/Math.max(1,r.speed||MAX_SPEED*0.8)).toFixed(1);
+    const col=r.isPlayer?'#ffd76a':AI_COLORS[ais.indexOf(r)];
+    return '<div class="trow'+(r.isPlayer?' me':'')+'"><span class="tpos">'+(i+1)+'</span>'+
+      '<span class="tdot" style="background:'+col+'"></span><span>'+r.name+'</span>'+
+      '<span class="tgap">'+gap+'</span></div>';
+  }).join('');
+}
+function updateLapPanel(){
+  const lines=[];
+  for(let i=0;i<TOTAL_LAPS;i++){
+    const t=player.lapTimes[i];
+    lines.push('Lap '+(i+1)+'  '+(t!==undefined?fmtTime(t):(player.lap===i+1?fmtTime(raceTime-player.lapStart):'--:--.-')));
+  }
+  if(isFinite(sessionBestLap))lines.push('<span class="best">⭐ Best '+fmtTime(sessionBestLap)+'</span>');
+  document.getElementById('lapLines').innerHTML=lines.join('<br>');
+}
 function updateHud(){
   document.getElementById('posBig').textContent=ordinal(raceRank());
   document.getElementById('hudLap').textContent='LAP '+player.lap+' / '+TOTAL_LAPS;
@@ -1284,13 +1441,35 @@ function updateHud(){
   meter.style.opacity=player.drifting?1:0;
   document.getElementById('driftFill').style.width=(charge*100).toFixed(1)+'%';
   document.getElementById('driftLabel').textContent=charge>=1?'Release for boost!':'Drift charge';
+  towerT-=1/60;
+  if(towerT<=0){towerT=0.25;updateTower();updateLapPanel();}
 }
 function show(id,on){document.getElementById(id).classList.toggle('hidden',!on);}
-function setHudVisible(v){for(const id of['hudPos','hudTop','hudSpeed','hudItem','minimap','driftMeter'])
-  document.getElementById(id).style.display=v?'':'none';}
+function setHudVisible(v){
+  for(const id of['hudPos','hudTop','hudSpeed','hudItem','minimap','driftMeter','tower','lapPanel'])
+    document.getElementById(id).style.display=v?'':'none';
+  document.getElementById('cupBanner').style.display=
+    v&&mode==='cup'?'':'none';
+  if(v&&mode==='cup'&&cup)
+    document.getElementById('cupBanner').textContent=
+      '🏆 Grand Prix · Race '+(cup.race+1)+' of 3 · '+CIRCUITS[circuitIndex].icon+' '+CIRCUITS[circuitIndex].name;
+}
+function applyCircuit(i){
+  circuitIndex=i; COLORS=CIRCUITS[i]; buildTrack();
+  document.querySelectorAll('#circuitPick button').forEach(b=>
+    b.classList.toggle('sel',Number(b.dataset.circuit)===i));
+}
+function startCup(){
+  mode='cup';
+  cup={race:0,points:{You:0},wins:{}};
+  for(const d of AI_DEFS)cup.points[d.name]=0;
+  applyCircuit(0);
+  startRace();
+  showMessage('🏆 GRAND PRIX','Race 1 of 3 · ☀ Golden Circuit',2.2);
+}
 function startRace(skipCountdown){
   if(!location.search.includes('shot='))AudioSys.init();
-  resetRace(); setHudVisible(true);
+  resetRace(); setHudVisible(true); updateTower(); updateLapPanel();
   show('menu',false); show('results',false); show('pauseMenu',false);
   updateItemHud(); updateHud();
   if(skipCountdown){state='race';}
@@ -1300,29 +1479,93 @@ function togglePause(){
   if(state==='race'){state='paused';show('pauseMenu',true);AudioSys.setEngine(0,false);}
   else if(state==='paused'){state='race';show('pauseMenu',false);}
 }
+function cupStandings(){
+  return Object.keys(cup.points)
+    .map(name=>({name:name,pts:cup.points[name],wins:cup.wins[name]||0}))
+    .sort((a,b)=>b.pts-a.pts||b.wins-a.wins);
+}
 function finishRace(){
-  player.finished=true; state='finished';
-  player.lapTimes.push(raceTime-player.lapStart);
+  player.finished=true; state='finished'; fireworkT=0;
+  const finalLap=raceTime-player.lapStart;
+  player.lapTimes.push(finalLap);
+  if(finalLap<sessionBestLap)sessionBestLap=finalLap;
   const rank=raceRank();
   AudioSys.sfx('finish'); AudioSys.setEngine(0,false);
-  if(rank<=3)spawnConfetti();
-  document.getElementById('resultsTitle').textContent=
-    rank===1?'👑 Champion of the Circuit!':rank<=3?'🏆 Podium Finish!':'Finished '+ordinal(rank);
-  document.getElementById('resultsSub').textContent=
-    'Your time '+fmtTime(raceTime)+' · best lap '+fmtTime(Math.min(...player.lapTimes));
+  spawnConfetti(); spawnFirework();
   const all=[player,...ais].slice().sort((a,b)=>b.distance-a.distance);
+  const again=document.getElementById('againBtn');
+  const podium=document.getElementById('podium'), cupList=document.getElementById('cupList');
+  podium.classList.add('hidden'); cupList.classList.add('hidden');
   document.getElementById('resultsList').innerHTML=all.map((r,i)=>
     '<div class="'+(r.isPlayer?'me':'')+'"><span class="pos">'+ordinal(i+1)+'</span>'+
-    (r.isPlayer?'You':r.name)+(r.isPlayer?' — '+fmtTime(raceTime):'')+'</div>').join('');
+    (r.isPlayer?'You':r.name)+(r.isPlayer?' — '+fmtTime(raceTime):'')+
+    (mode==='cup'?' <span style="float:right">+'+CUP_POINTS[i]+' pts</span>':'')+'</div>').join('');
+  if(mode==='cup'&&cup){
+    all.forEach((r,i)=>{
+      cup.points[r.name]+=CUP_POINTS[i];
+      if(i===0)cup.wins[r.name]=(cup.wins[r.name]||0)+1;
+    });
+    const table=cupStandings();
+    const cupRank=table.findIndex(r=>r.name==='You')+1;
+    cupList.innerHTML='<div class="kicker" style="text-align:center;margin-bottom:6px">🏆 Cup standings</div>'+
+      table.map((r,i)=>'<div class="'+(r.name==='You'?'me':'')+'"><span class="pos">'+ordinal(i+1)+'</span>'+
+        r.name+(r.wins?' · '+r.wins+' win'+(r.wins>1?'s':''):'')+
+        '<span class="pts">'+r.pts+' pts</span></div>').join('');
+    cupList.classList.remove('hidden');
+    if(cup.race<2){
+      document.getElementById('resultsTitle').textContent=
+        'Race '+(cup.race+1)+' — '+ordinal(rank)+' place';
+      document.getElementById('resultsSub').textContent=
+        CIRCUITS[circuitIndex].icon+' '+CIRCUITS[circuitIndex].name+' · your time '+fmtTime(raceTime)+
+        ' · best lap '+fmtTime(Math.min(...player.lapTimes))+
+        ' · cup: '+ordinal(cupRank)+' ('+cup.points.You+' pts)';
+      again.textContent='▶ Next: '+CIRCUITS[cup.race+1].icon+' '+CIRCUITS[cup.race+1].name;
+    }else{
+      const top3=table.slice(0,3);
+      const order=[top3[1],top3[0],top3[2]], medals=['🥈','🥇','🥉'], steps=['s2','s1','s3'];
+      podium.innerHTML=order.map((r,i)=>r?
+        '<div class="step '+steps[i]+'"><div class="medal">'+medals[i]+'</div>'+
+        '<div class="who">'+r.name+'</div><div>'+r.pts+' pts</div></div>':'').join('');
+      podium.classList.remove('hidden');
+      document.getElementById('resultsTitle').textContent=
+        cupRank===1?'👑 Grand Prix Champion!':cupRank<=3?'🏆 Cup Podium — '+ordinal(cupRank)+'!':
+        'Cup Finished — '+ordinal(cupRank);
+      document.getElementById('resultsSub').textContent=
+        'Finale at 🌋 Volcano Night · your time '+fmtTime(raceTime)+
+        ' · best lap '+fmtTime(Math.min(...player.lapTimes))+
+        (isFinite(sessionBestLap)?' · session best ⭐ '+fmtTime(sessionBestLap):'');
+      again.textContent='🏆 New Grand Prix';
+      if(cupRank===1){spawnConfetti();spawnFirework();spawnFirework();}
+    }
+  }else{
+    document.getElementById('resultsTitle').textContent=
+      rank===1?'👑 Champion of the Circuit!':rank<=3?'🏆 Podium Finish!':'Finished '+ordinal(rank);
+    document.getElementById('resultsSub').textContent=
+      CIRCUITS[circuitIndex].icon+' '+CIRCUITS[circuitIndex].name+
+      ' · your time '+fmtTime(raceTime)+' · best lap '+fmtTime(Math.min(...player.lapTimes))+
+      (isFinite(sessionBestLap)?' · session best ⭐ '+fmtTime(sessionBestLap):'');
+    again.textContent='🏁 Race Again';
+  }
   setTimeout(()=>show('results',true),900);
   showMessage('FINISH!','You placed '+ordinal(rank),2.2);
 }
-document.getElementById('startBtn').addEventListener('click',()=>startRace());
-document.getElementById('againBtn').addEventListener('click',()=>startRace());
+document.getElementById('startBtn').addEventListener('click',()=>{mode='single';cup=null;startRace();});
+document.getElementById('cupBtn').addEventListener('click',startCup);
+document.querySelectorAll('#circuitPick button').forEach(b=>
+  b.addEventListener('click',()=>{mode='single';cup=null;applyCircuit(Number(b.dataset.circuit));resetRace();}));
+document.getElementById('againBtn').addEventListener('click',()=>{
+  if(mode==='cup'&&cup){
+    if(cup.race<2){cup.race++;applyCircuit(cup.race);startRace();
+      showMessage('🏆 RACE '+(cup.race+1)+' OF 3',
+        CIRCUITS[circuitIndex].icon+' '+CIRCUITS[circuitIndex].name,2.2);}
+    else startCup();
+  }else startRace();
+});
 document.getElementById('restartBtn').addEventListener('click',()=>startRace());
 document.getElementById('resumeBtn').addEventListener('click',togglePause);
 document.getElementById('menuBtn').addEventListener('click',()=>{
-  state='menu'; show('results',false); show('menu',true); resetRace(); setHudVisible(false); updateHud(); updateItemHud();
+  state='menu'; mode='single'; cup=null;
+  show('results',false); show('menu',true); resetRace(); setHudVisible(false); updateHud(); updateItemHud();
 });
 document.getElementById('howBtn').addEventListener('click',()=>{
   document.getElementById('howto').classList.toggle('hidden');
@@ -1332,8 +1575,10 @@ document.getElementById('soundBtn').addEventListener('click',()=>{AudioSys.init(
 // ---------- boot / main loop ----------
 resetRace(); setHudVisible(false); updateHud(); updateItemHud();
 const params=new URLSearchParams(location.search);
-if(params.get('shot')==='race'){
+if(params.get('shot')==='race'||params.get('shot')==='night'||params.get('shot')==='dusk'){
   // screenshot/demo mode: jump straight into the action
+  if(params.get('shot')==='night')applyCircuit(2);
+  if(params.get('shot')==='dusk')applyCircuit(1);
   startRace(true);
   player.distance=trackLength*0.16; position=player.distance%trackLength;
   player.speed=MAX_SPEED*0.78; player.item='turbo'; raceTime=24.6;
