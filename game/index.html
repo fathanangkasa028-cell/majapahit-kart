@@ -24,6 +24,10 @@
   #hudItem .name { font-size:clamp(17px,2.6vw,24px); font-weight:bold; }
   #hudItem .key { font-size:12px; opacity:.9; }
   #minimap { position:absolute; left:16px; bottom:16px; width:132px; height:132px; z-index:5; pointer-events:none; filter:drop-shadow(0 3px 8px rgba(0,0,0,.6)); }
+  #driftMeter { left:50%; bottom:22px; transform:translateX(-50%); width:min(300px,44vw); text-align:center; opacity:0; transition:opacity .15s; }
+  #driftMeter .label { font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:#ffe9b0; }
+  #driftBar { height:10px; margin-top:4px; border:2px solid rgba(255,215,106,.8); border-radius:999px; background:rgba(20,10,8,.55); overflow:hidden; }
+  #driftFill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#ffb03a,#ffd76a,#8ff2e2); }
   #message { position:absolute; top:24%; left:50%; transform:translate(-50%,-50%); z-index:6; text-align:center; color:#fff7e0; font-size:clamp(30px,7vw,72px); font-weight:bold; letter-spacing:.04em; text-shadow:0 4px 0 #7a2d12,0 8px 24px rgba(0,0,0,.7); pointer-events:none; opacity:0; transition:opacity .18s; white-space:nowrap; }
   #subMessage { position:absolute; top:calc(24% + clamp(42px,8vw,84px)); left:50%; transform:translateX(-50%); z-index:6; color:#ffe9b0; font-size:clamp(14px,2.4vw,21px); text-shadow:0 2px 8px rgba(0,0,0,.8); pointer-events:none; opacity:0; transition:opacity .18s; white-space:nowrap; }
   .overlay { position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:18px; background:radial-gradient(ellipse at 50% 35%, rgba(60,20,10,.18), rgba(10,4,8,.62) 78%); }
@@ -77,6 +81,7 @@
   <div class="hud" id="hudTop"><div id="hudLap">LAP 1 / 3</div><div id="hudTime">0:00.0</div></div>
   <div class="hud" id="hudSpeed"><div class="big" id="speedBig">0</div><div class="sub">KM/H</div></div>
   <div class="hud" id="hudItem"><div class="label">Item</div><div class="name" id="itemName">—</div><div class="key" id="itemKey">drive through a golden box</div></div>
+  <div class="hud" id="driftMeter"><div class="label" id="driftLabel">Drift charge</div><div id="driftBar"><div id="driftFill"></div></div></div>
   <canvas id="minimap" width="264" height="264"></canvas>
   <div id="message"></div><div id="subMessage"></div>
   <button id="soundBtn" title="Toggle sound (M)">♪ Sound: On</button>
@@ -102,7 +107,8 @@
       </div>
       <div class="howto hidden" id="howto">
         <p><b>Drive:</b> <span class="keycap">↑</span>/<span class="keycap">W</span> accelerate · <span class="keycap">↓</span>/<span class="keycap">S</span> brake · <span class="keycap">←</span><span class="keycap">→</span>/<span class="keycap">A</span><span class="keycap">D</span> steer (touch buttons work too).</p>
-        <p><b>Drift:</b> hold <span class="keycap">Shift</span> while steering at speed, release for a mini-boost.</p>
+        <p><b>Drift:</b> hold <span class="keycap">Shift</span> while steering at speed, watch the charge meter, release for a mini-boost.</p>
+        <p><b>Slipstream:</b> tuck in right behind a rival to build a draft, then slingshot past them.</p>
         <p><b>Items:</b> golden boxes grant a <b>Chili Turbo</b>, <b>Coconut Shield</b>, or <b>Mud Trap</b>. Use with <span class="keycap">Space</span> or <span class="keycap">E</span>.</p>
         <p><b>Pause</b> <span class="keycap">P</span> · <b>Restart</b> <span class="keycap">R</span> · <b>Mute</b> <span class="keycap">M</span>. Grass and mud slow you down — stay on the stone road!</p>
       </div>
@@ -667,7 +673,8 @@ const playerKartImg=kartSprite('#0e7c86','#ffd76a','#c0392b','MJ',true);
 let player, ais=[], traps=[];
 function resetRace(){
   player={isPlayer:true,name:'You',x:0,speed:0,distance:0,lap:1,lapStart:0,lapTimes:[],
-          item:null,boost:0,shield:0,spin:0,drift:0,drifting:false,steerVis:0,shake:0,finished:false};
+          item:null,boost:0,shield:0,spin:0,drift:0,drifting:false,steerVis:0,shake:0,finished:false,
+          draft:0,draftMsg:0};
   ais=AI_DEFS.map((d,i)=>({
     isPlayer:false,name:d.name,img:kartSprite(d.body,d.accent,d.helmet,d.name.slice(0,2).toUpperCase(),false),
     distance:400+i*370, offset:(i%2?0.46:-0.46)+(i%3-1)*0.12,
@@ -823,6 +830,19 @@ function updatePlayer(dt){
     for(const t of seg.traps){
       if(t.active&&overlap(player.x,0.36,t.offset,0.5,0.9)){t.active=false;hitHazard(player);}
     }
+    // slipstream: tuck in behind a rival on the same line to build a draft, then slingshot past
+    let drafting=false;
+    for(const ai of ais){
+      const ahead=((ai.distance-player.distance)%trackLength+trackLength)%trackLength;
+      if(ahead>SEG_LEN*1.2&&ahead<SEG_LEN*5&&Math.abs(player.x-ai.offset)<0.30&&player.speed>MAX_SPEED*0.55){drafting=true;break;}
+    }
+    if(drafting){
+      player.draft=Math.min(1,player.draft+dt*0.8);
+      player.speed=Math.min(MAX_SPEED*1.16,player.speed+ACCEL*0.55*player.draft*dt);
+      if(player.draft>0.65&&player.draftMsg<=0){showMessage('','🌬 Slipstream!');player.draftMsg=4;}
+      if(Math.random()<0.6)spawnSmoke(1);
+    }else player.draft=Math.max(0,player.draft-dt*1.6);
+    if(player.draftMsg>0)player.draftMsg-=dt;
     // rival collisions
     for(const ai of ais){
       const rel=((ai.distance-player.distance)%trackLength+trackLength)%trackLength;
@@ -1258,9 +1278,15 @@ function updateHud(){
   document.getElementById('hudTime').textContent=fmtTime(raceTime)+
     (player.lapTimes.length?'   ·   best '+fmtTime(Math.min(...player.lapTimes)):'');
   document.getElementById('speedBig').textContent=Math.round(player.speed/MAX_SPEED*168);
+  // Drift charge meter: fills toward the 0.75s mini-boost threshold, then glows "ready".
+  const meter=document.getElementById('driftMeter');
+  const charge=player.drifting?Math.min(1,player.drift/0.75):0;
+  meter.style.opacity=player.drifting?1:0;
+  document.getElementById('driftFill').style.width=(charge*100).toFixed(1)+'%';
+  document.getElementById('driftLabel').textContent=charge>=1?'Release for boost!':'Drift charge';
 }
 function show(id,on){document.getElementById(id).classList.toggle('hidden',!on);}
-function setHudVisible(v){for(const id of['hudPos','hudTop','hudSpeed','hudItem','minimap'])
+function setHudVisible(v){for(const id of['hudPos','hudTop','hudSpeed','hudItem','minimap','driftMeter'])
   document.getElementById(id).style.display=v?'':'none';}
 function startRace(skipCountdown){
   if(!location.search.includes('shot='))AudioSys.init();
